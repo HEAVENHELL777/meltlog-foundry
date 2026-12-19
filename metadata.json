@@ -1,0 +1,6 @@
+{
+  "name": "MeltLog",
+  "description": "Daily foundry melting logsheet for tracking heats, charge weights, furnace temperatures, power consumption, castings poured, and chemical analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

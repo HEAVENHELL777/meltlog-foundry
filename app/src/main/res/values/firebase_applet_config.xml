@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-meltlog-f848ba21-c974-4ae3-91bb-d563bc48892b</string>
+    <string name="recaptcha_site_key" translatable="false">6LeT6ksuAAAAALdPV3fHgDIoJtlmjfLSiIF9G4he</string>
+</resources>

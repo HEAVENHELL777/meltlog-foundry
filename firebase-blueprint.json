@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "Logsheet": {
+      "title": "Daily Melting Logsheet",
+      "description": "Header metadata, furnace lining heats, sign-off info, and power meter baselines for a single foundry production day (Form F-MFG-001, Rev. 1).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "description": "Production date in YYYY-MM-DD format."
+        },
+        "formCode": {
+          "type": "string",
+          "description": "Controlled form identifier such as F-MFG-001, Rev. 1."
+        },
+        "liningHeatA": {
+          "type": "string",
+          "description": "Lining heat identifier for Furnace A (200 kg rated / 230 kg max fill)."
+        },
+        "liningHeatB": {
+          "type": "string",
+          "description": "Lining heat identifier for Furnace B (300 kg rated / 400 kg max fill)."
+        },
+        "liningHeatC": {
+          "type": "string",
+          "description": "Lining heat identifier for Furnace C (300 kg rated / 400 kg max fill)."
+        },
+        "liningHeatD": {
+          "type": "string",
+          "description": "Lining heat identifier for Furnace D (500 kg rated / 600 kg max fill)."
+        },
+        "liningHeatE": {
+          "type": "string",
+          "description": "Lining heat identifier for Furnace E (1000 kg rated / 1100 kg max fill)."
+        },
+        "priorCumulativeKg": {
+          "type": "number",
+          "description": "Prior cumulative melting weight in kg before this day's production."
+        },
+        "preparedBy": {
+          "type": "string",
+          "description": "Operator or metallurgist who prepared the logsheet."
+        },
+        "checkedBy": {
+          "type": "string",
+          "description": "Supervisor who checked the logsheet."
+        },
+        "approvedBy": {
+          "type": "string",
+          "description": "Manager who approved the logsheet."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional shift remarks or furnace notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "formCode",
+        "liningHeatB",
+        "liningHeatD",
+        "priorCumulativeKg",
+        "preparedBy",
+        "checkedBy",
+        "approvedBy",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HeatRecord": {
+      "title": "Heat Record",
+      "description": "Individual furnace heat containing metal charge, late additions, temperature, melting times, power meter readings, castings poured, and spectrometer chemical analysis.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "logsheetId": {
+          "type": "string",
+          "description": "Parent logsheet document ID (e.g., 2026-12-16)."
+        },
+        "srNo": {
+          "type": "integer",
+          "description": "Sequential row number on the daily logsheet."
+        },
+        "furnace": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"],
+          "description": "Furnace identifier (A=200/230, B=300/400, C=300/400, D=500/600, E=1000/1100 kg)."
+        },
+        "grade": {
+          "type": "string",
+          "description": "Alloy grade code (HK, HU, HN, HA, or custom)."
+        },
+        "heatNo": {
+          "type": "string",
+          "description": "Heat identifier (e.g., B-7595/95 or D-8799/35)."
+        },
+        "bathMetalKg": {
+          "type": "number",
+          "description": "Liquid heel / bath metal weight retained in furnace (excluded from total charge)."
+        },
+        "measuredTempC": {
+          "type": "number",
+          "description": "Measured molten metal temperature in degrees Celsius."
+        },
+        "baseCharge": {
+          "type": "object",
+          "description": "Map of base charge material key to weight in kg."
+        },
+        "lateAddition": {
+          "type": "object",
+          "description": "Map of late addition material key to weight in kg."
+        },
+        "totalChargeKg": {
+          "type": "number",
+          "description": "Total charge weight in kg (baseCharge + lateAddition, excluding bathMetalKg)."
+        },
+        "initialTimeMinutes": {
+          "type": "integer",
+          "description": "Melting start time in minutes from midnight (0..1439)."
+        },
+        "finalTimeMinutes": {
+          "type": "integer",
+          "description": "Melting finish time in minutes from midnight (0..1439)."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Elapsed melting duration in minutes."
+        },
+        "kgPerHr": {
+          "type": "number",
+          "description": "Melting rate in kg per hour."
+        },
+        "initialUnit": {
+          "type": "number",
+          "description": "Initial kWh power meter reading."
+        },
+        "finalUnit": {
+          "type": "number",
+          "description": "Final kWh power meter reading."
+        },
+        "unitDiff": {
+          "type": "number",
+          "description": "Power consumed during heat in kWh."
+        },
+        "unitsPerKg": {
+          "type": "number",
+          "description": "Specific energy consumption (kWh/kg or MWh/Ton)."
+        },
+        "timeLossMinutes": {
+          "type": "integer",
+          "description": "Idle delay between previous heat on same furnace and this heat in minutes."
+        },
+        "holdNote": {
+          "type": "string",
+          "description": "Optional hold reason or remark."
+        },
+        "castings": {
+          "type": "array",
+          "description": "Bounded list (max 50) of castings poured from this heat ({name, qty})."
+        },
+        "chemistry": {
+          "type": "object",
+          "description": "Spectrometer chemical analysis map (c, si, mn, cr, ni, nb, s, p, mo, v, w) in wt%."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": [
+        "userId",
+        "logsheetId",
+        "srNo",
+        "furnace",
+        "grade",
+        "heatNo",
+        "bathMetalKg",
+        "measuredTempC",
+        "baseCharge",
+        "lateAddition",
+        "totalChargeKg",
+        "initialTimeMinutes",
+        "finalTimeMinutes",
+        "durationMinutes",
+        "kgPerHr",
+        "initialUnit",
+        "finalUnit",
+        "unitDiff",
+        "unitsPerKg",
+        "timeLossMinutes",
+        "holdNote",
+        "castings",
+        "chemistry",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/logsheets/{logsheetId}": {
+      "schema": { "$ref": "#/entities/Logsheet" },
+      "description": "User-isolated daily foundry melting logsheets."
+    },
+    "/users/{userId}/logsheets/{logsheetId}/heats/{heatId}": {
+      "schema": { "$ref": "#/entities/HeatRecord" },
+      "description": "Individual furnace heats belonging to a daily logsheet."
+    }
+  }
+}

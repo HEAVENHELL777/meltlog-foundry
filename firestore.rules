@@ -1,0 +1,166 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonNegNumber(val) {
+      return val is number && val >= 0 && val <= 100000000;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidLogsheet(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.date is string && data.date.size() >= 4 && data.date.size() <= 20 &&
+             data.formCode is string && data.formCode.size() >= 1 && data.formCode.size() <= 60 &&
+             (!('liningHeatA' in data) || (data.liningHeatA is string && data.liningHeatA.size() <= 40)) &&
+             data.liningHeatB is string && data.liningHeatB.size() <= 40 &&
+             (!('liningHeatC' in data) || (data.liningHeatC is string && data.liningHeatC.size() <= 40)) &&
+             data.liningHeatD is string && data.liningHeatD.size() <= 40 &&
+             (!('liningHeatE' in data) || (data.liningHeatE is string && data.liningHeatE.size() <= 40)) &&
+             isNonNegNumber(data.priorCumulativeKg) &&
+             data.preparedBy is string && data.preparedBy.size() <= 80 &&
+             data.checkedBy is string && data.checkedBy.size() <= 80 &&
+             data.approvedBy is string && data.approvedBy.size() <= 80 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHeatRecord(data, userId, logsheetId) {
+      return data.userId is string && data.userId == userId &&
+             data.logsheetId is string && data.logsheetId == logsheetId &&
+             data.srNo is int && data.srNo >= 1 && data.srNo <= 500 &&
+             data.furnace is string && data.furnace in ['A', 'B', 'C', 'D', 'E'] &&
+             data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 20 &&
+             data.heatNo is string && data.heatNo.size() >= 1 && data.heatNo.size() <= 40 &&
+             isNonNegNumber(data.bathMetalKg) &&
+             data.measuredTempC is number && data.measuredTempC >= 0 && data.measuredTempC <= 2500 &&
+             data.baseCharge is map && data.baseCharge.size() <= 50 &&
+             data.lateAddition is map && data.lateAddition.size() <= 30 &&
+             isNonNegNumber(data.totalChargeKg) &&
+             data.initialTimeMinutes is int && data.initialTimeMinutes >= 0 && data.initialTimeMinutes < 1440 &&
+             data.finalTimeMinutes is int && data.finalTimeMinutes >= 0 && data.finalTimeMinutes < 1440 &&
+             data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+             isNonNegNumber(data.kgPerHr) &&
+             isNonNegNumber(data.initialUnit) &&
+             isNonNegNumber(data.finalUnit) &&
+             isNonNegNumber(data.unitDiff) &&
+             data.unitsPerKg is number && data.unitsPerKg >= 0 && data.unitsPerKg <= 100 &&
+             data.timeLossMinutes is int && data.timeLossMinutes >= 0 && data.timeLossMinutes <= 1440 &&
+             data.holdNote is string && data.holdNote.size() <= 100 &&
+             data.castings is list && data.castings.size() <= 50 &&
+               (data.castings.size() == 0 || data.castings[0] is map) &&
+             data.chemistry is map && data.chemistry.size() <= 25 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Isolated Logsheets ---
+    match /users/{userId}/logsheets/{logsheetId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logsheetId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logsheetId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'date', 'formCode', 'liningHeatB', 'liningHeatD',
+                         'priorCumulativeKg', 'preparedBy', 'checkedBy', 'approvedBy',
+                         'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'date', 'formCode',
+                         'liningHeatA', 'liningHeatB', 'liningHeatC', 'liningHeatD', 'liningHeatE',
+                         'priorCumulativeKg', 'preparedBy', 'checkedBy', 'approvedBy',
+                         'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLogsheet(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(logsheetId) &&
+                       isValidLogsheet(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'date', 'formCode',
+                         'liningHeatA', 'liningHeatB', 'liningHeatC', 'liningHeatD', 'liningHeatE',
+                         'priorCumulativeKg', 'preparedBy', 'checkedBy', 'approvedBy',
+                         'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(logsheetId);
+
+      // --- Individual Furnace Heats ---
+      match /heats/{heatId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logsheetId) && isValidId(heatId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logsheetId) &&
+                         isValidId(heatId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'logsheetId', 'srNo', 'furnace', 'grade', 'heatNo',
+                           'bathMetalKg', 'measuredTempC', 'baseCharge', 'lateAddition',
+                           'totalChargeKg', 'initialTimeMinutes', 'finalTimeMinutes',
+                           'durationMinutes', 'kgPerHr', 'initialUnit', 'finalUnit',
+                           'unitDiff', 'unitsPerKg', 'timeLossMinutes', 'holdNote',
+                           'castings', 'chemistry', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'logsheetId', 'srNo', 'furnace', 'grade', 'heatNo',
+                           'bathMetalKg', 'measuredTempC', 'baseCharge', 'lateAddition',
+                           'totalChargeKg', 'initialTimeMinutes', 'finalTimeMinutes',
+                           'durationMinutes', 'kgPerHr', 'initialUnit', 'finalUnit',
+                           'unitDiff', 'unitsPerKg', 'timeLossMinutes', 'holdNote',
+                           'castings', 'chemistry', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHeatRecord(incoming(), userId, logsheetId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logsheetId) &&
+                         isValidId(heatId) &&
+                         isValidHeatRecord(incoming(), userId, logsheetId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().logsheetId == existing().logsheetId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'srNo', 'furnace', 'grade', 'heatNo', 'bathMetalKg',
+                           'measuredTempC', 'baseCharge', 'lateAddition', 'totalChargeKg',
+                           'initialTimeMinutes', 'finalTimeMinutes', 'durationMinutes',
+                           'kgPerHr', 'initialUnit', 'finalUnit', 'unitDiff', 'unitsPerKg',
+                           'timeLossMinutes', 'holdNote', 'castings', 'chemistry', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(logsheetId) && isValidId(heatId);
+      }
+    }
+  }
+}
